@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import yfinance as yf
 
-from . import catalog, db, market
+from . import catalog, db, market, source
 
 log = logging.getLogger("data")
 
@@ -94,9 +94,14 @@ def ensure_series(symbol: str, interval: str, max_age: float | None = None) -> N
             period = cfg["inc"]
         try:
             rows = _fetch_yahoo(sym.ticker, interval, period)
-        except Exception as e:  # network, rate limit, parse errors
-            log.warning("fetch %s %s failed: %s", symbol, interval, e)
-            return
+            source.ok()
+        except Exception as e:  # network, rate limit, block, or no data for this symbol
+            kind = source.fail(e)
+            if kind:  # the source itself failed: keep the old bars, retry next cycle
+                log.warning("fetch %s %s failed (%s): %s", symbol, interval, kind, e)
+                return
+            source.ok()  # Yahoo answered; this symbol just has no bars in the window
+            rows = []
         db.upsert_candles(symbol, interval, rows)
         db.set_last_fetch(symbol, interval, now)
         log.info("fetched %s %s %s: %d bars", symbol, interval, period, len(rows))

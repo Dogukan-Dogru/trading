@@ -1,6 +1,6 @@
 // News & calendar view: headlines for watchlist/portfolio symbols, upcoming
 // earnings / dividend dates and user-entered macro events (FED, TCMB...).
-import { ICON } from "./icons.js?v=12";
+import { ICON } from "./icons.js?v=13";
 
 const TYPE_LABELS = { earnings: "Bilanço", dividend: "Temettü", manual: "Etkinlik" };
 

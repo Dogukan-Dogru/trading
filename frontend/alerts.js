@@ -1,6 +1,6 @@
 // Alerts panel: create / list / re-arm / delete alerts, Telegram status,
 // browser notifications and in-page toasts for fired alerts.
-import { ICON } from "./icons.js?v=12";
+import { ICON } from "./icons.js?v=13";
 
 const IV_LABELS = { "1m": "1dk", "5m": "5dk", "15m": "15dk", "1h": "1s", "4h": "4s", "1d": "1G", "1w": "1H", "1mo": "1A" };
 

@@ -1,8 +1,8 @@
 // One chart cell: series, indicators, drawings, alert lines, legend and data loading.
 // app.js creates up to four of these for the split-screen layouts.
-import { DEFS } from "./indicators.js?v=12";
-import { DrawingLayer, DrawingController } from "./drawings.js?v=12";
-import { tok, FONT_MEASURED } from "./theme.js?v=12";
+import { DEFS } from "./indicators.js?v=13";
+import { DrawingLayer, DrawingController } from "./drawings.js?v=13";
+import { tok, FONT_MEASURED } from "./theme.js?v=13";
 
 const LWC = window.LightweightCharts;
 
@@ -263,9 +263,13 @@ export class ChartPanel {
     try {
       const res = await this.s.api(`/api/candles?symbol=${encodeURIComponent(this.symbol)}&interval=${this.interval}&unit=${this.unit()}`);
       if (seq !== this.loadSeq) return; // superseded by a newer request
+      this.s.onSource?.(res.source);
       const prevLast = this.disp.length ? this.disp[this.disp.length - 1].time : null;
       this.setBars(res.candles);
-      if (!this.raw.length) { this.msg("Bu sembol/zaman dilimi için veri yok"); this.render(true); return; }
+      if (!this.raw.length) {
+        this.msg(res.source && !res.source.ok ? "Veri kaynağına ulaşılamadığı için grafik yüklenemedi" : "Bu sembol/zaman dilimi için veri yok");
+        this.render(true); return;
+      }
       this.msg("");
       if (fit || prevLast == null) return this.render(true);
       // Live refresh: push only the changed/new trailing bars so the user's zoom is kept.

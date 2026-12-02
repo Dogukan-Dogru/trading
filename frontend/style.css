@@ -78,6 +78,30 @@ h2 { font-size: var(--text-lg); max-width: none; }
 }
 .status.live .label { background: var(--color-cool-soft); border-color: transparent; color: var(--color-cool); }
 .status.down .label { background: var(--color-bad-soft); border-color: transparent; color: var(--color-bad); }
+
+/* data source problem: a badge in the toolbar that reopens the explanation */
+.src-badge {
+  margin-right: var(--space-xs); padding: var(--space-3xs) var(--space-xs); border: 0; border-radius: 4px;
+  background: var(--color-bad-soft); color: var(--color-bad); font: inherit; font-size: var(--ui-xs); cursor: pointer;
+}
+.src-badge[hidden] { display: none; }
+.src-badge:hover { background: color-mix(in oklch, var(--color-bad-soft), var(--color-bad) 18%); }
+.src-badge:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.src-dialog {
+  width: min(460px, calc(100vw - 2 * var(--space-md))); padding: var(--space-md); margin: auto;
+  background: var(--color-paper-2); color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-rule-2); box-shadow: inset 0 2px 0 var(--color-bad); border-radius: 8px;
+}
+.src-dialog::backdrop { background: var(--color-scrim); }
+.src-dialog h2 { margin: 0 0 var(--space-xs); color: var(--color-ink); }
+.src-dialog p { margin: 0 0 var(--space-sm); line-height: 1.5; color: var(--color-ink-2); }
+.src-dialog .src-meta { font-size: var(--ui-sm); color: var(--color-muted); }
+.src-dialog details { margin-bottom: var(--space-sm); font-size: var(--ui-xs); color: var(--color-muted); }
+.src-dialog summary { cursor: pointer; }
+.src-dialog summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.src-dialog code { display: block; margin-top: var(--space-2xs); font-family: var(--font-outlier); overflow-wrap: anywhere; }
+.src-dialog form { display: flex; justify-content: flex-end; margin: 0; }
 .user-menu { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); font-size: var(--ui-xs); color: var(--color-muted); }
 .user-menu[hidden] { display: none; }
 .user-menu[hidden] + .status { margin-left: auto; }

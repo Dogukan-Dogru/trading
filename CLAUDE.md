@@ -29,6 +29,7 @@ python -m venv .venv
   - 4h, 1w and 1mo bars are resampled from raw intervals.
   - Derived series: `GRAMALTIN` = GC=F / 31.1035 × USDTRY.
   - Unit conversion (TRY ↔ USD ↔ XAU) is done server-side in `candles_frame(symbol, interval, unit)`.
+  - Source health (`source.py`): every Yahoo call reports to it. Failures are classified as `rate_limit`, `blocked`, `down`, `network` or `error`; a symbol with no data is not a failure. It sets `yf.config.debug.hide_exceptions = False` so failures raise instead of returning empty frames. The health dict goes out on `/api/candles` (`source`), `/api/source` and a `{"type":"source"}` WebSocket message each cycle. The frontend shows a Turkish popup (`#src-dialog`), a "Veri gecikmeli" badge and a toast on recovery.
   - Symbols: the curated `catalog.SYMBOLS` (44, Turkish names) plus every BIST and NASDAQ stock from Yahoo's screener (`universe.py`), cached in the SQLite `universe` table and refreshed weekly. Always resolve through `catalog.get()`.
 - **Per-user data (`store.py`), two modes chosen from `.env` at startup:**
   - **local:** `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` are empty. There is no login and data lives in the SQLite tables (`LocalStore` → `db.py`).

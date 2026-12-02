@@ -3,7 +3,7 @@
 // Points are stored as { time: UTC seconds, price }. Times are mapped to x via
 // the bar index ("logical"), interpolating between bars and extrapolating past
 // either end, so drawings survive interval changes and can extend into the future.
-import { tok, hex, FONT_UI } from "./theme.js?v=12";
+import { tok, hex, FONT_UI } from "./theme.js?v=13";
 
 export const TOOLS = {
   trend:      { label: "Trend çizgisi", points: 2, key: "t" },

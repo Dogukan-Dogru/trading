@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
@@ -48,6 +48,7 @@
       </div>
     </div>
     <div class="user-menu" id="user-menu" hidden><span class="user-email"></span><button class="btn small" title="Oturumu kapat">Çıkış</button></div>
+    <button class="src-badge" id="src-badge" type="button" hidden>Veri gecikmeli</button>
     <div class="status" id="status" title="Canlı bağlantı" role="status"><span class="label">bağlanıyor</span></div>
   </header>
 
@@ -88,6 +89,13 @@
     </aside>
   </main>
 
-  <script type="module" src="app.js?v=12"></script>
+  <dialog class="src-dialog" id="src-dialog" aria-labelledby="src-title">
+    <h2 id="src-title"></h2>
+    <p class="src-body"></p>
+    <p class="src-meta"></p>
+    <details hidden><summary>Teknik ayrıntı</summary><code class="src-detail"></code></details>
+    <form method="dialog"><button class="btn primary" value="ok">Tamam</button></form>
+  </dialog>
+  <script type="module" src="app.js?v=13"></script>
 </body>
 </html>

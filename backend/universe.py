@@ -10,7 +10,7 @@ import time
 
 import yfinance as yf
 
-from . import catalog, db
+from . import catalog, db, source
 
 log = logging.getLogger("piyasa.universe")
 
@@ -55,7 +55,9 @@ def refresh() -> int:
         try:
             for row in _fetch_exchange(ex):
                 rows.setdefault(row[0], row)
+            source.ok()
         except Exception as e:  # one failing exchange shouldn't drop the rest
+            source.fail(e)
             log.warning("universe fetch %s failed: %s", ex, e)
     if not rows:
         return 0

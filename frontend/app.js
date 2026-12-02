@@ -1,14 +1,14 @@
 /* Piyasa Takip — frontend shell: views, split-screen layout, toolbars, watchlist, live updates. */
-import { DEFS, PARAM_LABELS, DEFAULT_INDICATORS, makeIndicator, serialize } from "./indicators.js?v=12";
-import { TOOLS, drawPrefs } from "./drawings.js?v=12";
-import { ChartPanel, INTERVAL_LABELS, UNIT_LABELS } from "./chartpanel.js?v=12";
-import { AlertsPanel } from "./alerts.js?v=12";
-import { PortfolioView } from "./portfolio.js?v=12";
-import { NewsView } from "./news.js?v=12";
-import { auth, initAuth, signOut } from "./auth.js?v=13";
-import { initSymbolPicker } from "./symbolpicker.js?v=12";
-import { tok, hex } from "./theme.js?v=12";
-import { ICON } from "./icons.js?v=12";
+import { DEFS, PARAM_LABELS, DEFAULT_INDICATORS, makeIndicator, serialize } from "./indicators.js?v=13";
+import { TOOLS, drawPrefs } from "./drawings.js?v=13";
+import { ChartPanel, INTERVAL_LABELS, UNIT_LABELS } from "./chartpanel.js?v=13";
+import { AlertsPanel } from "./alerts.js?v=13";
+import { PortfolioView } from "./portfolio.js?v=13";
+import { NewsView } from "./news.js?v=13";
+import { auth, initAuth, signOut } from "./auth.js?v=14";
+import { initSymbolPicker } from "./symbolpicker.js?v=13";
+import { tok, hex } from "./theme.js?v=13";
+import { ICON } from "./icons.js?v=13";
 
 const $ = (s) => document.querySelector(s);
 const MARKET_LABELS = { bist: "BIST", nasdaq: "ABD", fx: "Döviz", metal: "Madenler" };
@@ -76,7 +76,60 @@ const shared = {
   activate: (p) => activatePanel(state.panels.indexOf(p)),
   onDrawChange: (p) => { if (p === active()) syncDrawTools(); },
   contextMenu: (p, e, d) => showContextMenu(p, e, d),
+  onSource: (h) => onSource(h),
 };
+
+// ---------- data source health (Yahoo rate limit / block / outage) ----------
+const SOURCE_TEXT = {
+  rate_limit: ["Veri kaynağı istekleri sınırladı",
+    "Yahoo Finance kısa sürede çok fazla istek geldiği için geçici olarak yanıt vermiyor. Yeni fiyatlar birkaç dakika gecikebilir."],
+  blocked: ["Veri kaynağı erişimi engelledi",
+    "Yahoo Finance bu sunucudan gelen istekleri reddediyor, bu yüzden yeni fiyat alınamıyor. Sorun sürerse uygulamanın başka bir sunucuda ya da başka bir veri kaynağıyla çalışması gerekir."],
+  down: ["Veri kaynağı şu an hizmet dışı",
+    "Yahoo Finance geçici olarak çalışmıyor. Hizmet geri geldiğinde fiyatlar kendiliğinden güncellenir."],
+  network: ["Veri kaynağına bağlanılamıyor",
+    "Sunucu Yahoo Finance'e ulaşamıyor. İnternet bağlantısı ya da ağ ayarları sorunlu olabilir."],
+  error: ["Veri kaynağından beklenmeyen yanıt",
+    "Yahoo Finance anlaşılamayan bir yanıt döndürdü. Birkaç dakika sonra yeniden denenecek."],
+};
+const SOURCE_REPEAT_MS = 10 * 60 * 1000; // after "Tamam", stay quiet this long unless the problem changes
+const src = { health: null, shownKind: null, shownAt: 0 };
+
+function openSourceDialog() {
+  const h = src.health;
+  if (!h || h.ok) return;
+  const [title, body] = SOURCE_TEXT[h.kind] || SOURCE_TEXT.error;
+  const dlg = $("#src-dialog");
+  dlg.querySelector("h2").textContent = title;
+  dlg.querySelector(".src-body").textContent = body;
+  const t = (s) => new Date(s * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  dlg.querySelector(".src-meta").textContent = h.last_ok
+    ? `Grafiklerde ve listede son kaydedilen veriler gösteriliyor. Son başarılı güncelleme: ${t(h.last_ok)}.`
+    : "Grafiklerde ve listede son kaydedilen veriler gösteriliyor.";
+  dlg.querySelector(".src-detail").textContent = h.detail || "";
+  dlg.querySelector("details").hidden = !h.detail;
+  src.shownKind = h.kind; src.shownAt = Date.now();
+  if (!dlg.open) dlg.showModal();
+}
+
+function onSource(h) {
+  if (!h) return;
+  const was = src.health;
+  src.health = h;
+  const badge = $("#src-badge");
+  if (h.ok) {
+    badge.hidden = true;
+    if (was && !was.ok) {
+      $("#src-dialog").open && $("#src-dialog").close();
+      alertsPanel.toast("Veri kaynağı yeniden yanıt veriyor, fiyatlar güncelleniyor.");
+    }
+    return;
+  }
+  badge.hidden = false;
+  badge.title = (SOURCE_TEXT[h.kind] || SOURCE_TEXT.error)[0];
+  const quiet = src.shownKind === h.kind && Date.now() - src.shownAt < SOURCE_REPEAT_MS;
+  if (!quiet) openSourceDialog();
+}
 
 // ---------- right-click menu on charts ----------
 const ctxMenu = document.createElement("div");
@@ -553,6 +606,8 @@ function connect() {
       renderWatchlist(m.data);
       if (ui.view === "chart") visiblePanels().forEach((p) => p.load(false));
       if (ui.view === "portfolio") portfolioView.refresh();
+    } else if (m.type === "source") {
+      onSource(m.data);
     } else if (m.type === "alert") {
       alertsPanel.fired(m.data);
       if ($("#tab-alerts").hidden) {
@@ -603,6 +658,8 @@ async function boot() {
   showView(ui.view);
   api("/api/watchlist").then(renderWatchlist).catch(() => {});
   alertsPanel.init().catch((e) => console.error(e));
+  $("#src-badge").onclick = openSourceDialog;
+  $("#src-dialog form").onsubmit = () => { src.shownAt = Date.now(); };
   connect();
 }
 boot();

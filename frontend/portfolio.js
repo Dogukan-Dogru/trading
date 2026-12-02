@@ -1,5 +1,5 @@
 // Portfolio view: add/edit/delete lots, totals in TL and USD, allocation, holdings.
-import { ICON } from "./icons.js?v=12";
+import { ICON } from "./icons.js?v=13";
 
 // Fixed categorical order (validated on the dark surface): BIST, ABD, Döviz, Madenler.
 const MARKET_COLORS = { bist: "var(--color-cat-1)", nasdaq: "var(--color-cat-2)", fx: "var(--color-cat-3)", metal: "var(--color-cat-4)" };

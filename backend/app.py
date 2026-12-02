@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import alerts, catalog, data, db, news, notifier, portfolio, universe, store as stores
+from . import alerts, catalog, data, db, news, notifier, portfolio, source, universe, store as stores
 from .store import Admin, AuthError
 
 notifier.load_env()
@@ -80,9 +80,11 @@ async def worker() -> None:
     while True:
         try:
             snaps, fired = await asyncio.to_thread(_cycle)
+            health = source.health()
             for ws, uid in list(hub.clients.items()):
                 if uid in snaps:
                     await hub.send(ws, {"type": "watchlist", "data": _clean(snaps[uid])})
+                await hub.send(ws, {"type": "source", "data": health})
             for a in fired:
                 uid = a.pop("user_id")
                 for ws, cuid in list(hub.clients.items()):
@@ -188,7 +190,14 @@ def candles(symbol: str, interval: str = "1d", unit: str | None = None):
     except (KeyError, ValueError) as e:
         raise HTTPException(404, str(e))
     return JSONResponse(_clean({"symbol": catalog.get(symbol).to_dict(),
-                                "interval": interval, "unit": unit, "candles": rows}))
+                                "interval": interval, "unit": unit, "candles": rows,
+                                "source": source.health()}))
+
+
+@app.get("/api/source", dependencies=[Store])
+def source_health():
+    """Is the upstream price source answering? (rate limit / blocked / unreachable)"""
+    return source.health()
 
 
 @app.get("/api/watchlist")
@@ -433,6 +442,7 @@ async def ws_endpoint(ws: WebSocket):
     try:
         if stores.mode() == "local":
             hub.clients[ws] = stores.LOCAL_USER
+            await hub.send(ws, {"type": "source", "data": source.health()})
         while True:
             raw = await ws.receive_text()
             if raw == "ping":
@@ -448,6 +458,7 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.close(code=4401)
                     return
                 hub.clients[ws] = user["id"]
+                await hub.send(ws, {"type": "source", "data": source.health()})
     except WebSocketDisconnect:
         pass
     finally:
