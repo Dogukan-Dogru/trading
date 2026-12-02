@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16191d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Piyasa Takip</title>
+  <meta name="description" content="BIST, NASDAQ, döviz ve madenler için kişisel piyasa takibi: grafikler, izleme listesi, portföy ve alarmlar.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="style.css?v=12">
+  <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Piyasa Takip</div>
+    <div class="group views" id="views">
+      <button data-view="chart" class="active">Grafik</button>
+      <button data-view="portfolio">Portföy</button>
+      <button data-view="news">Haber &amp; Takvim</button>
+    </div>
+    <div class="chart-ctrl" id="chart-ctrl">
+      <div class="search">
+        <input id="symbol-input" data-symbols placeholder="Sembol veya şirket ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara">
+      </div>
+      <div class="group" id="intervals"></div>
+      <div class="group" id="chart-types">
+        <button data-type="candles" title="Mum">Mum</button>
+        <button data-type="heikin" title="Heikin Ashi">HA</button>
+        <button data-type="line" title="Çizgi">Çizgi</button>
+        <button data-type="area" title="Alan">Alan</button>
+      </div>
+      <div class="group" id="units" title="Grafik birimi"></div>
+      <div class="pop-wrap">
+        <button class="btn" id="ind-btn">ƒx İndikatörler</button>
+        <div class="popover" id="ind-panel" hidden></div>
+      </div>
+      <div class="group layouts" id="layouts" title="Çoklu grafik">
+        <button data-layout="1" title="Tek grafik" aria-label="Tek grafik"></button>
+        <button data-layout="2" title="2 grafik yan yana" aria-label="2 grafik yan yana"></button>
+        <button data-layout="4" title="4 grafik" aria-label="4 grafik"></button>
+      </div>
+    </div>
+    <div class="user-menu" id="user-menu" hidden><span class="user-email"></span><button class="btn small" title="Oturumu kapat">Çıkış</button></div>
+    <div class="status" id="status" title="Canlı bağlantı" role="status"><span class="label">bağlanıyor</span></div>
+  </header>
+
+  <main class="layout">
+    <section class="view view-chart" id="view-chart">
+      <nav class="draw-tools" id="draw-tools">
+        <div id="draw-groups"></div>
+        <div class="sep"></div>
+        <div id="draw-prefs"></div>
+        <div class="sep"></div>
+        <input type="color" id="draw-color" title="Çizim rengi" aria-label="Çizim rengi">
+        <button id="draw-alert" title="Seçili yatay çizgiden alarm kur" aria-label="Seçili yatay çizgiden alarm kur" disabled></button>
+        <button id="draw-del" title="Seçili çizimi sil (Del)" aria-label="Seçili çizimi sil" disabled></button>
+        <button id="draw-clear" title="Bu sembolün tüm çizimlerini sil" aria-label="Bu sembolün tüm çizimlerini sil"></button>
+      </nav>
+      <div class="draw-fly" id="draw-fly" hidden></div>
+      <div class="chart-grid layout-1" id="grid"></div>
+    </section>
+    <section class="view view-page" id="view-portfolio" hidden></section>
+    <section class="view view-page" id="view-news" hidden></section>
+
+    <aside class="sidebar">
+      <div class="tabs">
+        <button data-tab="watch" class="active">İzleme Listesi</button>
+        <button data-tab="alerts">Alarmlar <span class="badge" id="al-badge" hidden></span></button>
+      </div>
+      <div class="tab" id="tab-watch">
+        <div class="wl-head">
+          <form id="wl-add">
+            <input id="wl-add-input" data-symbols placeholder="Listeye sembol ekle" autocomplete="off" spellcheck="false" aria-label="İzleme listesine sembol ekle">
+          </form>
+        </div>
+        <div class="wl-cols"><span>Sembol</span><span></span><span>Son</span><span>Değ%</span></div>
+        <div id="wl-body"></div>
+        <p class="footnote">Veriler Yahoo Finance kaynaklıdır, ~15 dk gecikmeli olabilir. Ons altın/gümüş COMEX vadeli fiyatıdır.</p>
+      </div>
+      <div class="tab" id="tab-alerts" hidden></div>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js?v=12"></script>
+</body>
+</html>
