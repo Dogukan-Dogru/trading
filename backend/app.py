@@ -1,6 +1,11 @@
 """FastAPI app: REST API, WebSocket price push, background refresh worker,
 and the static frontend.
 
+On Vercel (the VERCEL env var is set) there is no long-running process: no worker,
+no WebSocket, no writable disk. The browser polls /api/live instead, which refreshes
+that user's prices and checks their alarms; the price cache lives in Supabase
+(cache.py); a daily cron call keeps the symbol list fresh.
+
 Run:  .venv\\Scripts\\python -m uvicorn backend.app:app --port 8000
 """
 
@@ -14,6 +19,8 @@ import mimetypes
 from pathlib import Path
 
 import re
+import threading
+import time
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.gzip import GZipMiddleware
@@ -21,7 +28,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import alerts, catalog, data, db, news, notifier, portfolio, source, universe, store as stores
+from . import alerts, cache, catalog, data, db, news, notifier, portfolio, source, universe, store as stores
 from .store import Admin, AuthError
 
 notifier.load_env()
@@ -33,7 +40,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("app")
 
 REFRESH_SECONDS = 60
-FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+FRONTEND = Path(__file__).resolve().parent.parent / "public"
 
 
 def _clean(obj):
@@ -100,12 +107,36 @@ async def worker() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
+    if cache.serverless():  # nothing may outlive a request there; see ensure_universe()
+        yield
+        return
     db.init(catalog.DEFAULT_WATCHLIST)
-    universe.load()
+    ensure_universe()
     tasks = [asyncio.create_task(worker()), asyncio.create_task(universe_refresher())]
     yield
     for t in tasks:
         t.cancel()
+
+
+_universe = {"loaded": False, "tried": 0.0}
+_universe_lock = threading.Lock()
+
+
+def ensure_universe() -> None:
+    """Register the full symbol list once per process (lazily: serverless has no startup hook
+    we can rely on). An empty cache on a fresh deployment is filled on the spot."""
+    if _universe["loaded"]:
+        return
+    with _universe_lock:
+        if _universe["loaded"] or time.time() - _universe["tried"] < 60:
+            return
+        _universe["tried"] = time.time()
+        try:
+            if universe.load() == 0 and cache.serverless():
+                universe.refresh()
+            _universe["loaded"] = True
+        except Exception:
+            log.exception("symbol list could not be loaded; only the curated symbols are available")
 
 
 async def universe_refresher():
@@ -135,6 +166,7 @@ async def no_cache_frontend(request, call_next):
 def user_store(authorization: str | None = Header(None)):
     """Per-request store for the signed-in user (401 if signed out in supabase mode)."""
     token = authorization[7:] if authorization and authorization.lower().startswith("bearer ") else None
+    ensure_universe()
     try:
         return stores.for_request(token)
     except AuthError as e:
@@ -146,8 +178,9 @@ Store = Depends(user_store)
 
 @app.get("/api/config")
 def config():
-    """Public: tells the browser whether to show the login screen."""
-    return stores.public_config()
+    """Public: tells the browser whether to show the login screen and how to get live prices."""
+    return stores.public_config() | {"realtime": "poll" if cache.serverless() else "ws",
+                                     "poll_seconds": REFRESH_SECONDS}
 
 
 @app.get("/api/me")
@@ -198,6 +231,34 @@ def candles(symbol: str, interval: str = "1d", unit: str | None = None):
 def source_health():
     """Is the upstream price source answering? (rate limit / blocked / unreachable)"""
     return source.health()
+
+
+@app.get("/api/live")
+def live(st=Store):
+    """One poll (used instead of the WebSocket on Vercel): refresh this user's prices,
+    check their alarms, and report the data source's health."""
+    watch = st.watchlist()
+    active = [a for a in st.alerts() if a.get("active")]
+    syms = set(watch) | {a["symbol"] for a in active} | {p["symbol"] for p in st.positions()}
+    data.refresh_daily(sorted(syms))
+    fired = alerts.check_user(st, active)
+    for a in fired:
+        a.pop("user_id", None)
+    return JSONResponse(_clean({"watchlist": data.watchlist_snapshot(watch), "alerts": fired,
+                                "source": source.health()}))
+
+
+@app.get("/api/cron/daily")
+def cron_daily(authorization: str | None = Header(None)):
+    """Called by Vercel Cron once a day (Authorization: Bearer $CRON_SECRET)."""
+    secret = os.environ.get("CRON_SECRET")
+    if not secret:
+        raise HTTPException(503, "CRON_SECRET is not set")
+    if authorization != f"Bearer {secret}":
+        raise HTTPException(401, "unauthorized")
+    if not universe.is_stale():
+        return {"universe": "fresh"}
+    return {"universe": universe.refresh()}
 
 
 @app.get("/api/watchlist")
@@ -465,4 +526,6 @@ async def ws_endpoint(ws: WebSocket):
         hub.clients.pop(ws, None)
 
 
-app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
+# Locally FastAPI serves the frontend; on Vercel the CDN serves public/ and it isn't bundled.
+if FRONTEND.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

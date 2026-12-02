@@ -1,0 +1,17 @@
+# Used by Vercel to install and start the app. Local setup still uses requirements.txt
+# (keep the two dependency lists the same).
+[project]
+name = "piyasa-takip"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "yfinance==1.8.0",
+  "pandas",
+  "tzdata",
+  "requests",
+]
+
+[tool.vercel]
+entrypoint = "backend.app:app"

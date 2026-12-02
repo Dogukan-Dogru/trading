@@ -1,0 +1,8 @@
+.venv/
+data/
+.hallmark/
+.claude/
+supabase/
+**/__pycache__/
+*.pyc
+.env

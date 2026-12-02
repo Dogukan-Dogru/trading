@@ -15,6 +15,9 @@ python -m venv .venv
 Hesap sistemi için adım adım kurulum: [SUPABASE_SETUP.md](SUPABASE_SETUP.md). Açıldığında her kullanıcının
 çizimleri, alarmları, portföyü, izleme listesi ve indikatör ayarları Supabase'de kendi hesabına kaydedilir.
 
+**İnternette yayınlama (Vercel, ücretsiz):** [VERCEL_SETUP.md](VERCEL_SETUP.md). Vercel'de fiyatlar her
+60 saniyede bir sorgulanır ve alarmlar site bir sekmede açıkken kontrol edilir.
+
 Ardından http://localhost:8000 adresini açın. İlk açılışta izleme listesindeki
 semboller için 10 yıllık günlük veri indirilir (~15 sn).
 
@@ -83,14 +86,14 @@ Alarmlar sekmesindeki "test et" ile bağlantıyı deneyebilirsiniz.
 | `backend/app.py` | REST API, WebSocket (`/ws`), 60 sn'lik arka plan işçisi |
 | `backend/portfolio.py` | Portföy değerleme (TL/USD, alış tarihi kuru) |
 | `backend/news.py` | Haber ve takvim (yfinance, bellek önbelleği) |
-| `frontend/app.js` | Görünümler, çoklu grafik düzeni, araç çubukları, izleme listesi (derleme adımı yok) |
-| `frontend/chartpanel.js` | Tek grafik hücresi: seriler, indikatörler, çizimler, alarm çizgileri (Lightweight Charts v5) |
-| `frontend/portfolio.js` | Portföy görünümü |
-| `frontend/news.js` | Haber & takvim görünümü |
-| `frontend/sw.js`, `manifest.webmanifest` | PWA |
-| `frontend/indicators.js` | İndikatör hesapları ve tanımları |
-| `frontend/drawings.js` | Çizim araçları (series primitive + fare etkileşimi) |
-| `frontend/alerts.js` | Alarm paneli |
+| `public/app.js` | Görünümler, çoklu grafik düzeni, araç çubukları, izleme listesi (derleme adımı yok) |
+| `public/chartpanel.js` | Tek grafik hücresi: seriler, indikatörler, çizimler, alarm çizgileri (Lightweight Charts v5) |
+| `public/portfolio.js` | Portföy görünümü |
+| `public/news.js` | Haber & takvim görünümü |
+| `public/sw.js`, `manifest.webmanifest` | PWA |
+| `public/indicators.js` | İndikatör hesapları ve tanımları |
+| `public/drawings.js` | Çizim araçları (series primitive + fare etkileşimi) |
+| `public/alerts.js` | Alarm paneli |
 
 ## API
 

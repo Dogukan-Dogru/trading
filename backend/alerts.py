@@ -130,6 +130,25 @@ def message(alert: dict, desc: str, value: float) -> str:
     return "\n".join(lines)
 
 
+class _UserSink:
+    """The two Admin methods check_all needs, limited to one signed-in user's store."""
+
+    def __init__(self, st):
+        self.st = st
+
+    def update_alert(self, aid, **f):
+        self.st.update_alert(aid, **f)
+
+    def telegram_chats(self) -> dict[str, str]:
+        chat = self.st.get_setting("telegram_chat_id")
+        return {self.st.user_id: str(chat)} if chat else {}
+
+
+def check_user(st, active: list[dict]) -> list[dict]:
+    """Evaluate one user's active alerts with their own store (RLS applies)."""
+    return check_all(_UserSink(st), [a | {"user_id": st.user_id} for a in active])
+
+
 def check_all(admin: Admin, active: list[dict]) -> list[dict]:
     """Evaluate active alerts of all users; returns the fired ones (with message, user_id)."""
     fired = []

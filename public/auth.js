@@ -14,6 +14,8 @@ export const auth = {
   token: () => auth.session?.access_token || null,
   email: () => auth.session?.user?.email || "",
   onToken: null, // set by the app: called with the new token after a refresh
+  realtime: "ws", // "ws" = WebSocket push; "poll" = ask /api/live on a timer (Vercel)
+  pollSeconds: 60,
 };
 
 function loadScript(src) {
@@ -28,6 +30,8 @@ function loadScript(src) {
 export async function initAuth() {
   const cfg = await fetch("/api/config").then((r) => r.json());
   auth.mode = cfg.auth;
+  auth.realtime = cfg.realtime || "ws";
+  auth.pollSeconds = cfg.poll_seconds || 60;
   if (cfg.auth !== "supabase") return auth;
 
   await loadScript(SDK_URL);

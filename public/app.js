@@ -5,7 +5,7 @@ import { ChartPanel, INTERVAL_LABELS, UNIT_LABELS } from "./chartpanel.js?v=13";
 import { AlertsPanel } from "./alerts.js?v=13";
 import { PortfolioView } from "./portfolio.js?v=13";
 import { NewsView } from "./news.js?v=13";
-import { auth, initAuth, signOut } from "./auth.js?v=14";
+import { auth, initAuth, signOut } from "./auth.js?v=15";
 import { initSymbolPicker } from "./symbolpicker.js?v=13";
 import { tok, hex } from "./theme.js?v=13";
 import { ICON } from "./icons.js?v=13";
@@ -585,37 +585,72 @@ $("#wl-add-input").addEventListener("change", (e) => {
 });
 
 // ---------- live updates ----------
-function connect() {
+// ---------- live updates: one handler set, fed by the WebSocket or by polling ----------
+function onWatchlistUpdate(list) {
+  renderWatchlist(list);
+  if (ui.view === "chart") visiblePanels().forEach((p) => p.load(false));
+  if (ui.view === "portfolio") portfolioView.refresh();
+}
+
+function onAlertFired(a) {
+  alertsPanel.fired(a);
+  if ($("#tab-alerts").hidden) {
+    state.unseenAlerts++;
+    $("#al-badge").textContent = state.unseenAlerts;
+    $("#al-badge").hidden = false;
+  }
+}
+
+function setLive(ok) {
   const status = $("#status");
+  status.className = ok ? "status live" : "status down";
+  status.querySelector(".label").textContent = ok ? "canlı" : "bağlantı yok";
+}
+
+/** Serverless hosting (Vercel) has no WebSocket: ask /api/live on a timer instead. */
+function startPolling() {
+  let busy = false, timer = null;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await api("/api/live");
+      setLive(true);
+      onWatchlistUpdate(r.watchlist);
+      onSource(r.source);
+      (r.alerts || []).forEach(onAlertFired);
+    } catch {
+      setLive(false);
+    } finally {
+      busy = false;
+    }
+  };
+  const restart = () => { clearInterval(timer); timer = setInterval(tick, auth.pollSeconds * 1000); };
+  tick();
+  restart();
+  // Coming back to the tab: update now instead of waiting up to a minute.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); restart(); } });
+}
+
+function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   const ping = setInterval(() => ws.readyState === 1 && ws.send("ping"), 30000);
   ws.onopen = () => {
     // The token goes in a message, not the URL, so it never lands in server logs.
     if (auth.token()) ws.send(JSON.stringify({ type: "auth", token: auth.token() }));
-    status.className = "status live"; status.querySelector(".label").textContent = "canlı";
+    setLive(true);
   };
   auth.onToken = (token) => ws.readyState === 1 && ws.send(JSON.stringify({ type: "auth", token }));
   ws.onclose = () => {
     clearInterval(ping);
-    status.className = "status down"; status.querySelector(".label").textContent = "bağlantı yok";
+    setLive(false);
     setTimeout(connect, 3000);
   };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
-    if (m.type === "watchlist") {
-      renderWatchlist(m.data);
-      if (ui.view === "chart") visiblePanels().forEach((p) => p.load(false));
-      if (ui.view === "portfolio") portfolioView.refresh();
-    } else if (m.type === "source") {
-      onSource(m.data);
-    } else if (m.type === "alert") {
-      alertsPanel.fired(m.data);
-      if ($("#tab-alerts").hidden) {
-        state.unseenAlerts++;
-        $("#al-badge").textContent = state.unseenAlerts;
-        $("#al-badge").hidden = false;
-      }
-    }
+    if (m.type === "watchlist") onWatchlistUpdate(m.data);
+    else if (m.type === "source") onSource(m.data);
+    else if (m.type === "alert") onAlertFired(m.data);
   };
 }
 
@@ -660,7 +695,8 @@ async function boot() {
   alertsPanel.init().catch((e) => console.error(e));
   $("#src-badge").onclick = openSourceDialog;
   $("#src-dialog form").onsubmit = () => { src.shownAt = Date.now(); };
-  connect();
+  if (auth.realtime === "poll") startPolling();
+  else connect();
 }
 boot();
 

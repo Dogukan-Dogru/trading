@@ -6,6 +6,7 @@ stale numbers. A symbol that simply has no data (delisted, wrong code) is not a 
 failure and leaves the state alone.
 """
 
+import os
 import threading
 import time
 
@@ -16,6 +17,10 @@ from yfinance.exceptions import (YFInvalidPeriodError, YFPricesMissingError, YFR
 # Make yfinance raise instead of silently returning an empty frame, so a block or a
 # network failure can be told apart from "this symbol has no bars".
 yf.config.debug.hide_exceptions = False
+
+# Vercel's disk is read-only except /tmp; yfinance keeps a timezone/cookie cache on disk.
+if os.environ.get("VERCEL"):
+    yf.set_tz_cache_location("/tmp/yf-cache")
 
 SYMBOL_ERRORS = (YFPricesMissingError, YFTickerMissingError, YFTzMissingError, YFInvalidPeriodError)
 # Kinds shown at once; the others wait for a second failure in a row (one blip is noise).

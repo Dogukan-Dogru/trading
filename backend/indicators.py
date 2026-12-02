@@ -1,6 +1,6 @@
 """Indicator math used by the alert engine.
 
-Formulas match frontend/indicators.js so alerts agree with what the chart shows.
+Formulas match public/indicators.js so alerts agree with what the chart shows.
 """
 
 import pandas as pd

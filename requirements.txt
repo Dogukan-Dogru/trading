@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-yfinance
+yfinance==1.8.0
 pandas
 tzdata
 requests

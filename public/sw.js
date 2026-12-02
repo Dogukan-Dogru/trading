@@ -24,7 +24,8 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
     return;
   }
-  if (url.origin !== location.origin || url.pathname === "/ws") return;
+  // Live data must reflect the real connection, never a cached copy.
+  if (url.origin !== location.origin || url.pathname === "/ws" || url.pathname === "/api/live") return;
 
   e.respondWith(
     fetch(req)

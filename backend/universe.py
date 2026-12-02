@@ -10,7 +10,7 @@ import time
 
 import yfinance as yf
 
-from . import catalog, db, source
+from . import cache, catalog, source
 
 log = logging.getLogger("piyasa.universe")
 
@@ -61,7 +61,7 @@ def refresh() -> int:
             log.warning("universe fetch %s failed: %s", ex, e)
     if not rows:
         return 0
-    db.replace_universe(list(rows.values()))
+    cache.replace_universe(list(rows.values()))
     load()
     log.info("universe refreshed: %d symbols", len(rows))
     return len(rows)
@@ -70,11 +70,11 @@ def refresh() -> int:
 def load() -> int:
     """Register the cached universe with the catalog."""
     extra = [catalog.Symbol(code, name, market, ticker, currency)
-             for code, name, market, ticker, currency in db.get_universe()]
+             for code, name, market, ticker, currency in cache.get_universe()]
     catalog.set_extra(extra)
     return len(extra)
 
 
 def is_stale() -> bool:
-    t = db.universe_updated()
+    t = cache.universe_updated()
     return t is None or time.time() - t > MAX_AGE

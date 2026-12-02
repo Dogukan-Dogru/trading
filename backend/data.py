@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import yfinance as yf
 
-from . import catalog, db, market, source
+from . import cache, catalog, market, source
 
 log = logging.getLogger("data")
 
@@ -80,7 +80,7 @@ def ensure_series(symbol: str, interval: str, max_age: float | None = None) -> N
         return
     cfg = RAW_INTERVALS[interval]
     with _lock((symbol, interval)):
-        last = db.get_last_fetch(symbol, interval)
+        last = cache.get_last_fetch(symbol, interval)
         now = time.time()
         if last is None:
             period = cfg["full"]
@@ -102,8 +102,8 @@ def ensure_series(symbol: str, interval: str, max_age: float | None = None) -> N
                 return
             source.ok()  # Yahoo answered; this symbol just has no bars in the window
             rows = []
-        db.upsert_candles(symbol, interval, rows)
-        db.set_last_fetch(symbol, interval, now)
+        cache.upsert_candles(symbol, interval, rows)
+        cache.set_last_fetch(symbol, interval, now)
         log.info("fetched %s %s %s: %d bars", symbol, interval, period, len(rows))
 
 
@@ -113,17 +113,18 @@ def _frame(rows: list[tuple]) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLS)
 
 
-def _raw_frame(symbol: str, interval: str) -> pd.DataFrame:
+def _raw_frame(symbol: str, interval: str, tail: int | None = None) -> pd.DataFrame:
+    """`tail` = only the newest N bars (quotes don't need the whole history)."""
     if symbol in DERIVED:
-        return _derived_frame(symbol, interval)
+        return _derived_frame(symbol, interval, tail)
     ensure_series(symbol, interval)
-    return _frame(db.get_candles(symbol, interval))
+    return _frame(cache.get_candles(symbol, interval, tail))
 
 
-def _derived_frame(symbol: str, interval: str) -> pd.DataFrame:
+def _derived_frame(symbol: str, interval: str, tail: int | None = None) -> pd.DataFrame:
     metal, fx, factor = DERIVED[symbol]
-    a = _raw_frame(metal, interval)
-    b = _raw_frame(fx, interval)
+    a = _raw_frame(metal, interval, tail)
+    b = _raw_frame(fx, interval, tail + 5 if tail else None)  # a little extra so every metal bar has an FX bar
     if a.empty or b.empty:
         return _frame([])
     # Align each metal bar with the latest FX bar at or before it.
@@ -215,7 +216,7 @@ def candles(symbol: str, interval: str, unit: str | None = None) -> list[dict]:
 
 def quote(symbol: str, spark_n: int = 30) -> dict:
     sym = catalog.get(symbol)
-    df = _raw_frame(sym.symbol, "1d")
+    df = _raw_frame(sym.symbol, "1d", tail=spark_n + 1)
     q = sym.to_dict()
     q.update({"last": None, "change": None, "change_pct": None,
               "high": None, "low": None, "spark": [], "time": None})
@@ -246,14 +247,17 @@ _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fetch")
 
 def refresh_daily(symbols: list[str], max_age: float = 55) -> None:
     """Refresh the daily bar (which carries the live delayed price) for symbols."""
+    cache.prime_last_fetch(sorted(_components(symbols)), "1d")
     list(_pool.map(lambda s: ensure_series(s, "1d", max_age=max_age), _components(symbols)))
 
 
+def _quote_or_none(s: str) -> dict | None:
+    try:
+        return quote(s)
+    except KeyError:
+        return None
+
+
 def watchlist_snapshot(symbols: list[str]) -> list[dict]:
-    out = []
-    for s in symbols:
-        try:
-            out.append(quote(s))
-        except KeyError:
-            continue
-    return out
+    """Quotes in list order; unknown codes are skipped. Parallel: on Supabase each is a round trip."""
+    return [q for q in _pool.map(_quote_or_none, symbols) if q is not None]
