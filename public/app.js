@@ -5,7 +5,7 @@ import { ChartPanel, INTERVAL_LABELS, UNIT_LABELS } from "./chartpanel.js?v=13";
 import { AlertsPanel } from "./alerts.js?v=13";
 import { PortfolioView } from "./portfolio.js?v=13";
 import { NewsView } from "./news.js?v=13";
-import { auth, initAuth, signOut } from "./auth.js?v=15";
+import { auth, initAuth, signOut } from "./auth.js?v=16";
 import { initSymbolPicker } from "./symbolpicker.js?v=13";
 import { tok, hex } from "./theme.js?v=13";
 import { ICON } from "./icons.js?v=13";
@@ -663,12 +663,15 @@ function buildUserMenu() {
   el.querySelector("button").onclick = () => signOut();
 }
 
+function showFatal(e) {
+  document.body.innerHTML = `<p class="down" style="padding:24px">${String(e.message || e).replace(/</g, "&lt;")}</p>`;
+}
+
 async function boot() {
   try {
     await initAuth();
   } catch (e) {
-    document.body.innerHTML = `<p class="down" style="padding:24px">${String(e.message || e).replace(/</g, "&lt;")}</p>`;
-    return;
+    return showFatal(e);
   }
   buildUserMenu();
   const [syms, ind, tpl] = await Promise.all([
@@ -698,6 +701,9 @@ async function boot() {
   if (auth.realtime === "poll") startPolling();
   else connect();
 }
-boot();
+boot().catch((e) => {
+  console.error(e);
+  showFatal(new Error(`Uygulama başlatılamadı: ${e.message || e}. Sayfayı yenileyin; sorun sürerse sunucu kayıtlarına bakın.`));
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

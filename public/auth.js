@@ -28,7 +28,10 @@ function loadScript(src) {
 
 /** Resolves once the user is signed in (or immediately in local mode). */
 export async function initAuth() {
-  const cfg = await fetch("/api/config").then((r) => r.json());
+  const r = await fetch("/api/config");
+  if (!r.ok) throw new Error(`Sunucu yanıt vermedi (${r.status}). Birkaç saniye sonra sayfayı yenileyin.`);
+  const cfg = await r.json();
+  if (cfg.error) throw new Error(cfg.error);
   auth.mode = cfg.auth;
   auth.realtime = cfg.realtime || "ws";
   auth.pollSeconds = cfg.poll_seconds || 60;

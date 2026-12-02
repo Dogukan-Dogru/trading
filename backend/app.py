@@ -179,8 +179,13 @@ Store = Depends(user_store)
 @app.get("/api/config")
 def config():
     """Public: tells the browser whether to show the login screen and how to get live prices."""
-    return stores.public_config() | {"realtime": "poll" if cache.serverless() else "ws",
-                                     "poll_seconds": REFRESH_SECONDS}
+    cfg = stores.public_config() | {"realtime": "poll" if cache.serverless() else "ws",
+                                    "poll_seconds": REFRESH_SECONDS}
+    if cache.serverless() and stores.mode() == "local":
+        # Local mode writes to SQLite, and Vercel's disk is read-only: say so instead of 500s.
+        cfg["error"] = ("Sunucu ayarı eksik: Vercel'de SUPABASE_URL ve SUPABASE_PUBLISHABLE_KEY tanımlı değil. "
+                        "Vercel > Settings > Environment Variables bölümünden ekleyip yeniden dağıtın (Redeploy).")
+    return cfg
 
 
 @app.get("/api/me")
